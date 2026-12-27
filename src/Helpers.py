@@ -95,7 +95,9 @@ def getNotes(key):
 #  @param[in] c The "chord" to be checked.
 #  @return      True if the "chord" is valid and False otherwise.
 def checkValidChord(c: str):
-    if c in {"|", "new", "same"}:
+    if not c:
+        return False
+    if c in {"|", "new", "same", "/"}:
         return True
     elif c[0] == "x":
         return len(c) > 1 and c[1:].isdecimal()
@@ -122,7 +124,9 @@ def checkValidChord(c: str):
 #  @param[in] fileName The name of file with student information.
 #  @return             The chord converted from the Roman numeral.
 def getChord(noteList, chord: str, fileName):
-    if chord.count("/") == 1:
+    if chord == "/":
+        return "/"
+    elif chord.count("/") == 1:
         chord, bass = chord.split("/")
         chord = f"{getChord(noteList, chord, fileName)}/" + \
                 f"{getChord(noteList, bass.upper(), fileName)}"

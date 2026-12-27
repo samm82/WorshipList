@@ -31,7 +31,7 @@ The song files also contain some custom symbols that are shorthand for some impo
 |x#|"x#" eg. "x2"|
 |new|Splits a line into two lines, preserving tab stops|
 |same|Denotes that two sections should appear on the same line|
-|/|Denotes a chord over a bass note|
+|/|When used as a standalone token after a chord, marks that chord as held. Without spaces inside a chord (for example, I/III), separates it from the bass note.|
 |(|"(" and denotes beginning of small text|
 |)|")" and denotes end of small text|
 
