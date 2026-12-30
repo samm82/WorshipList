@@ -4,9 +4,7 @@
 #  @date   4/27/2026
 
 
-from pathlib import Path
-
-from Helpers import getSetting, getValidSongs
+from Helpers import getValidSongs
 from collections import defaultdict
 
 
@@ -14,9 +12,8 @@ from collections import defaultdict
 def main():
     sections = defaultdict(int)
 
-    for s in getValidSongs():
-        songPath = Path(getSetting("SONG_PATH"))
-        with open(songPath / f"{s}.txt", "r") as fp:
+    for songPath in getValidSongs().values():
+        with songPath.open() as fp:
             contents = fp.readlines()
         for i in contents[1:]:
             sections[i.split(":")[0]] += 1

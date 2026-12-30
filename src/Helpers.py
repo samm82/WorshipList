@@ -6,12 +6,12 @@
 import json
 import tkthread
 
-from os import listdir, _exit
+from os import _exit
 # Use of os._exit inspired by https://stackoverflow.com/a/1489838/10002168
 # "Safer" methods aren't necessary since there are only two threads (GUI and
 #    processing) and only text files are being accessed.
 from pathlib import Path
-from pathvalidate import is_valid_filename
+from pathvalidate import is_valid_filename, sanitize_filename
 
 from GUI_Helpers import popupError
 
@@ -48,11 +48,37 @@ def checkFileName(name):
     return is_valid_filename(name) and name.upper() not in reserved
 
 
-## @brief   Gets a list of valid songs from the song directory.
-#  @return  A list of all valid songs.
-def getValidSongs():
-    # Remove ".txt" extension
-    return sorted([s[:-4] for s in listdir(Path(getSetting("SONG_PATH")))])
+## @brief  Derives a Windows filename stem without changing the displayed title.
+def songFileStem(title: str) -> str:
+    # Leave space for the four-character ".txt" extension.
+    return sanitize_filename(title, platform="Windows", max_len=251)
+
+
+## @brief  Maps selectable song titles to the files they actually came from.
+def getValidSongs() -> dict[str, Path]:
+    filesByTitle = {}
+    for path in sorted(Path(getSetting("SONG_PATH")).glob("*.txt")):
+        if not path.is_file():
+            continue
+        try:
+            with path.open() as fp:
+                title = fp.readline().strip()
+        except (OSError, UnicodeError):
+            continue
+        if title:
+            filesByTitle.setdefault(title, []).append(path)
+
+    # Reserve actual titles before disambiguating any imported duplicates.
+    songs = {title: paths[0] for title, paths in filesByTitle.items()}
+    for title, paths in filesByTitle.items():
+        for path in paths[1:]:
+            base = label = f"{title} [{path.name}]"
+            n = 2
+            while label in songs:
+                label = f"{base} ({n})"
+                n += 1
+            songs[label] = path
+    return dict(sorted(songs.items()))
 
 
 ## @brief         Gets a list of notes in the given key.

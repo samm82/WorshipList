@@ -12,7 +12,7 @@ from docx import Document
 from docx.shared import Inches, Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT
 
-from Helpers import getChord, getNotes, getSetting
+from Helpers import getChord, getNotes
 
 
 ## @brief          Outputs a .pdf from a .docx file.
@@ -58,12 +58,11 @@ def docSetup():
 ## @brief               Writes a song to doc.
 #  @param[in] doc       The document being generated.
 #  @param[in] lineCount A counter of how many lines have been printed.
-#  @param[in] fileName  The name of the song file.
+#  @param[in] songPath  The selected song file.
 #  @param[in] key       The key of the song.
 #  @return              The document (doc) and line counter (lineCount).
-def writeSong(doc, lineCount, fileName, key):
-    songPath = Path(getSetting("SONG_PATH"))
-    with (songPath / f"{fileName}.txt").open() as fp:
+def writeSong(doc, lineCount, songPath: Path, key):
+    with songPath.open() as fp:
         lines = fp.readlines()
 
     # Adds page break if song will get cut off
@@ -91,7 +90,7 @@ def writeSong(doc, lineCount, fileName, key):
         line = lines[i].split()
         end = i == len(lines) - 1
 
-        doc = writeLine(doc, line, end, noteList, fileName)
+        doc = writeLine(doc, line, end, noteList, songPath.name)
 
     return doc, lineCount
 
