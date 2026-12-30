@@ -17,11 +17,11 @@ from titlecase import titlecase
 from Document import docSetup, pdfWrite, writeSong
 from GUI_Helpers import *
 from Helpers import checkFileName, checkValidChord, getSetting, getSettings, \
-    getValidSongs, reduceWhitespace, validKeys
+    getValidSongs, reduceWhitespace, songFileStem, validKeys
 
 
 ## @brief  Implements GUI for retrieving songs and keys.
-#  @return A list of songs, a list of their keys, and the chord sheet file name.
+#  @return Selected (title, path) pairs, their keys, and the chord sheet file name.
 def songGUI():
     numSongs = 4
     songs, keys = [""] * numSongs, [""] * numSongs
@@ -39,7 +39,7 @@ def songGUI():
                     prepend = [input, ""]
                 else:
                     prepend = [""]
-                return sg.Combo(prepend + songsFromFile, input, 37, key=f"-SONG{i}-")
+                return sg.Combo(prepend + list(songsFromFile), input, 37, key=f"-SONG{i}-")
 
             def keyInput(i, input=""):
                 return sg.InputText(input, size=(5, None), key=f"-KEY{i}-")
@@ -107,7 +107,7 @@ def songGUI():
             continue
 
         elif button == "OK":
-            validInput = checkSongGUI(songs, keys)
+            validInput = checkSongGUI(songs, keys, songsFromFile)
 
             if checkFileName(values["-FILENAME-"]):
                 filename = values["-FILENAME-"]
@@ -126,7 +126,7 @@ def songGUI():
             def prune(xs):
                 return [x for i, x in enumerate(xs) if i not in toDelete]
 
-            return prune(songs), prune(keys), filename
+            return [(s, songsFromFile[s]) for s in prune(songs)], prune(keys), filename
 
         if makeNewWindow:
             songWindow.close()
@@ -206,13 +206,14 @@ def addSongGUI():
             if not songName:
                 popupError("Please enter a song name.")
                 continue
-            elif not checkFileName(songName):
-                popupError("Invalid file name for a song.")
-                continue
-            else:
-                filePath = Path(getSetting("SONG_PATH")) / f"{songName}.txt"
 
-            if filePath.is_file():
+            stem = songFileStem(songName)
+            if not stem:
+                popupError("The song name needs at least one valid filename character.")
+                continue
+            filePath = Path(getSetting("SONG_PATH")) / f"{stem}.txt"
+
+            if filePath.exists():
                 popupError("Song file already exists.")
                 continue
 
@@ -338,26 +339,25 @@ def settingsGUI():
 ## @brief            Ensures output of song GUI is valid.
 #  @param[in] songs  The song inputs.
 #  @param[in] keys   The key inputs.
+#  @param[in] validSongs The selectable titles and their corresponding paths.
 #  @return           True if the output is valid and None otherwise.
-def checkSongGUI(songs, keys):
+def checkSongGUI(songs, keys, validSongs):
     if not any(songs):
         return popupError("You must select at least one song.")
 
     ignoreEmptyFile = False
     ignoreDanglingKey = False
 
-    validSongs = getValidSongs()
     for song, key in zip(songs, keys):
         if song:
-            if song not in validSongs:
+            if song not in validSongs or not validSongs[song].is_file():
                 return popupError(f"\"{song}\" not found in the songs directory.")
             elif not key:
                 return popupError(f"No key specified for \"{song}\".")
             elif key not in validKeys:
                 return popupError(f"\"{key}\" is not a valid key.")
 
-            songPath = Path(getSetting("SONG_PATH"))
-            with (songPath / f"{song}.txt").open() as fp:
+            with validSongs[song].open() as fp:
                 if len(fp.readlines()) == 1 and not ignoreEmptyFile:
                     button = popupWarn(f"File for \"{song}\" has too few lines.")
                     if button == "Go Back":
@@ -379,8 +379,8 @@ def checkSongGUI(songs, keys):
 
 
 ## @brief  Displays the progress of output to the user.
-def statusGUI(songs: list[str], keys: list[str], filename: str):
-    lines = [f"Writing {song}..." for song in songs] + [
+def statusGUI(songs: list[tuple[str, Path]], keys: list[str], filename: str):
+    lines = [f"Writing {title}..." for title, _ in songs] + [
         "", "Saving chord sheet as .docx file...", "Converting chord sheet to PDF..."]
 
     lColumn: list[list[sg.Text]] = [[sg.Text(line)] for line in lines]
@@ -422,8 +422,8 @@ def statusGUI(songs: list[str], keys: list[str], filename: str):
 
         # Writes each song
         updateStatus("song0", sg.SYMBOL_HOURGLASS)
-        for i, (song, key) in enumerate(zip(songs, keys)):
-            doc, lineCount = writeSong(doc, lineCount, song, key)
+        for i, ((_, path), key) in enumerate(zip(songs, keys)):
+            doc, lineCount = writeSong(doc, lineCount, path, key)
             updateStatus(f"song{i}", sg.SYMBOL_CHECK)
             updateStatus("docx" if i + 1 == len(songs) else f"song{i + 1}", sg.SYMBOL_HOURGLASS)
 
